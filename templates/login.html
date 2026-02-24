@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | StreamVault</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #6366f1;
+            --bg: #030712;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+            overflow: hidden;
+        }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.6);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        @keyframes orb-float {
+            0% {
+                transform: translate(0, 0);
+            }
+
+            50% {
+                transform: translate(20px, -20px);
+            }
+
+            100% {
+                transform: translate(0, 0);
+            }
+        }
+
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+            z-index: -1;
+            animation: orb-float 10s ease-in-out infinite;
+        }
+
+        .orb-1 {
+            top: -10%;
+            left: -10%;
+            width: 50vw;
+            height: 50vw;
+            background: #4f46e5;
+        }
+
+        .orb-2 {
+            bottom: -10%;
+            right: -10%;
+            width: 40vw;
+            height: 40vw;
+            background: #db2777;
+            animation-delay: -5s;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center p-6">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <div class="w-full max-w-md glass-panel rounded-3xl p-10 space-y-8">
+        <div class="text-center">
+            <div class="flex items-center justify-center gap-2 font-bold text-2xl tracking-tighter mb-2">
+                <i class="fa-solid fa-layer-group text-indigo-500"></i>
+                <span>STREAM<span class="text-indigo-500">VAULT</span></span>
+            </div>
+            <p id="title-text" class="text-slate-400">Sign in to access your vault</p>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Username</label>
+                <input type="text" id="username"
+                    class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 transition-colors">
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Password</label>
+                <input type="password" id="password"
+                    class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500 transition-colors">
+            </div>
+            <button onclick="handleSubmit()" id="auth-btn"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3 rounded-xl font-bold transition-all shadow-lg shadow-indigo-500/25">
+                LOG IN
+            </button>
+        </div>
+
+        <div class="text-center text-sm text-slate-400">
+            <span id="footer-text">Don't have an account?</span>
+            <button onclick="toggleMode()" id="toggle-btn"
+                class="text-indigo-400 font-bold hover:text-indigo-300 transition-colors">Register</button>
+        </div>
+    </div>
+
+    <script>
+        let isLogin = true;
+
+        function toggleMode() {
+            isLogin = !isLogin;
+            document.getElementById('title-text').innerText = isLogin ? 'Sign in to access your vault' : 'Request access to the vault';
+            document.getElementById('auth-btn').innerText = isLogin ? 'LOG IN' : 'REGISTER';
+            document.getElementById('footer-text').innerText = isLogin ? "Don't have an account?" : "Already have an account?";
+            document.getElementById('toggle-btn').innerText = isLogin ? 'Register' : 'Login';
+        }
+
+        async function handleSubmit() {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            if (!username || !password) return alert('Fill everything');
+
+            const btn = document.getElementById('auth-btn');
+            btn.disabled = true;
+            btn.innerText = 'WAIT...';
+
+            const url = isLogin ? '/login' : '/register';
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (data.status === 'ok') {
+                    if (isLogin) {
+                        window.location.href = '/';
+                    } else {
+                        alert('Registration successful! Please wait for manual approval.');
+                        toggleMode();
+                    }
+                } else {
+                    alert(data.error || 'Something went wrong');
+                }
+            } catch (e) {
+                alert('Connection error');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = isLogin ? 'LOG IN' : 'REGISTER';
+            }
+        }
+    </script>
+</body>
+
+</html>

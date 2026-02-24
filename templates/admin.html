@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | StreamVault</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #6366f1;
+            --bg: #030712;
+        }
+
+        body {
+            font-family: sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+        }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.6);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-10">
+    <div class="max-w-4xl mx-auto space-y-10">
+        <div class="flex justify-between items-center">
+            <h1 class="text-3xl font-bold">Admin Panel</h1>
+            <a href="/" class="text-sm text-indigo-400 hover:text-indigo-300 transition-colors">Back to Vault</a>
+        </div>
+
+        <div class="glass-panel rounded-2xl overflow-hidden">
+            <table class="w-full text-left">
+                <thead class="bg-white/5 text-xs uppercase tracking-widest text-slate-500">
+                    <tr>
+                        <th class="px-6 py-4">Username</th>
+                        <th class="px-6 py-4">Status</th>
+                        <th class="px-6 py-4">Role</th>
+                        <th class="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="user-table-body" class="divide-y divide-white/5">
+                    <!-- Users injected here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function fetchUsers() {
+            const res = await fetch('/admin/users');
+            const users = await res.json();
+            const body = document.getElementById('user-table-body');
+            body.innerHTML = '';
+
+            users.forEach(u => {
+                const row = document.createElement('tr');
+                row.className = "hover:bg-white/5 transition-colors";
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-medium">${u.username}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase ${u.status === 'approved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
+                            ${u.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-slate-400 font-mono">${u.role}</td>
+                    <td class="px-6 py-4 text-right space-x-4">
+                        ${u.status === 'pending' ? `
+                            <button onclick="approve(${u.id})" class="text-emerald-400 hover:text-emerald-300 transition-colors">Approve</button>
+                        ` : ''}
+                        ${u.role !== 'admin' ? `
+                            <button onclick="remove(${u.id})" class="text-rose-400 hover:text-rose-300 transition-colors">Delete</button>
+                        ` : ''}
+                    </td>
+                `;
+                body.appendChild(row);
+            });
+        }
+
+        async function approve(id) {
+            await fetch('/admin/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            fetchUsers();
+        }
+
+        async function remove(id) {
+            if (!confirm('Sure?')) return;
+            await fetch('/admin/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+            });
+            fetchUsers();
+        }
+
+        fetchUsers();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamVault '26</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --bg: #030712;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.6);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-float {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes orb-float {
+            0% {
+                transform: translate(0, 0);
+            }
+
+            50% {
+                transform: translate(20px, -20px);
+            }
+
+            100% {
+                transform: translate(0, 0);
+            }
+        }
+
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.3;
+            z-index: -1;
+            animation: orb-float 10s ease-in-out infinite;
+        }
+
+        .orb-1 {
+            top: -10%;
+            left: -10%;
+            width: 50vw;
+            height: 50vw;
+            background: #4f46e5;
+        }
+
+        .orb-2 {
+            bottom: -10%;
+            right: -10%;
+            width: 40vw;
+            height: 40vw;
+            background: #db2777;
+            animation-delay: -5s;
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px -10px var(--accent-glow);
+            border-color: var(--accent);
+        }
+
+        .play-overlay {
+            background: rgba(0, 0, 0, 0.6);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .video-card:hover .play-overlay {
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <nav class="fixed top-6 left-1/2 -translate-x-1/2 z-50 glass-float px-8 py-4 rounded-full flex items-center gap-8 fade-in-up"
+        style="animation-delay: 0.1s;">
+        <div class="flex items-center gap-2 font-bold text-lg tracking-tighter">
+            <i class="fa-solid fa-layer-group text-indigo-500"></i>
+            <span>STREAM<span class="text-indigo-500">VAULT</span></span>
+        </div>
+        <div class="h-4 w-[1px] bg-white/10"></div>
+        <div class="flex gap-6 text-sm font-medium text-slate-400">
+            <button onclick="setView('main')" class="hover:text-white transition-colors" id="btn-main">DISCOVER</button>
+            <button onclick="setView('history')" class="hover:text-white transition-colors"
+                id="btn-history">ARCHIVE</button>
+            <a href="/auth" class="hover:text-white transition-colors" title="Google Drive integration"><i
+                    class="fa-brands fa-google-drive"></i></a>
+            {% if user.role == 'admin' %}
+            <a href="/admin" class="hover:text-white transition-colors" title="Admin Panel"><i
+                    class="fa-solid fa-user-shield"></i></a>
+            {% endif %}
+            <div class="h-4 w-[1px] bg-white/10"></div>
+            <span class="text-xs uppercase tracking-widest font-bold text-indigo-400 select-none">{{ user.username
+                }}</span>
+            <a href="/logout" class="hover:text-rose-400 transition-colors" title="Logout"><i
+                    class="fa-solid fa-power-off"></i></a>
+        </div>
+    </nav>
+
+    <main class="pt-32 pb-20 px-6 max-w-6xl mx-auto">
+
+        <div id="view-main" class="space-y-12">
+
+            <div class="text-center max-w-2xl mx-auto fade-in-up" style="animation-delay: 0.2s;">
+                <h1 class="text-5xl font-bold mb-4 tracking-tight">Vault <span
+                        class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-pink-400">Loader</span>
+                </h1>
+                <p class="text-slate-400 mb-8">Search or paste a link to grab audio/video.</p>
+
+                <div class="relative group">
+                    <div
+                        class="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-pink-500 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000">
+                    </div>
+                    <div class="relative glass-panel rounded-2xl p-2 flex items-center">
+                        <i class="fa-solid fa-magnifying-glass text-slate-500 ml-4"></i>
+                        <input type="text" id="omnibar" placeholder="Search or paste URL..."
+                            class="w-full bg-transparent border-none text-white px-4 py-3 focus:outline-none placeholder-slate-600 font-medium"
+                            onkeydown="if(event.key === 'Enter') go()">
+                        <button onclick="go()" id="actionBtn"
+                            class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-xl font-bold transition-all shadow-lg shadow-indigo-500/25">
+                            GO
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="content-area" class="fade-in-up" style="animation-delay: 0.3s;">
+
+                <div id="search-results" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+                <div id="analysis-panel" class="hidden max-w-3xl mx-auto glass-panel rounded-3xl p-8">
+                    <div class="flex flex-col md:flex-row gap-8">
+                        <div class="relative w-full md:w-64 aspect-video rounded-2xl overflow-hidden shadow-2xl group cursor-pointer"
+                            onclick="openPlayer()">
+                            <img id="ana-thumb" src="" class="w-full h-full object-cover">
+                            <div
+                                class="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
+                                <i class="fa-solid fa-play text-4xl text-white"></i>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <h2 id="ana-title" class="text-2xl font-bold leading-tight mb-2"></h2>
+                            <p id="ana-author" class="text-indigo-400 font-bold uppercase text-xs tracking-widest mb-6">
+                            </p>
+                            <div class="space-y-3" id="format-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="view-history" class="hidden max-w-4xl mx-auto space-y-6 fade-in-up">
+            <h2 class="text-3xl font-bold mb-8">History</h2>
+            <div id="history-list" class="grid gap-4"></div>
+        </div>
+
+    </main>
+
+    <div id="player-modal"
+        class="fixed inset-0 z-[100] bg-black/90 backdrop-blur-xl hidden flex items-center justify-center p-4">
+        <div
+            class="w-full max-w-5xl aspect-video bg-black rounded-3xl overflow-hidden relative shadow-[0_0_100px_rgba(99,102,241,0.2)] border border-white/10">
+            <button onclick="closePlayer()"
+                class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white backdrop-blur">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <iframe id="yt-iframe" class="w-full h-full" src="" title="YouTube video player" frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <div id="terminal-float" class="fixed bottom-8 right-8 z-40 w-96 hidden fade-in-up">
+        <div class="glass-panel rounded-2xl overflow-hidden border-l-4 border-indigo-500">
+            <div class="p-4 bg-black/20 flex justify-between items-center border-b border-white/5">
+                <span class="text-xs font-bold uppercase text-indigo-400 tracking-widest">Processing</span>
+                <span id="dl-percent" class="mono text-sm font-bold">0%</span>
+            </div>
+            <div class="h-1 bg-slate-800 w-full">
+                <div id="dl-bar" class="h-full bg-indigo-500 w-0 transition-all duration-300"></div>
+            </div>
+            <div id="dl-log" class="h-32 p-4 overflow-y-auto mono text-[10px] text-slate-400 space-y-1">
+                <div class="text-indigo-400">> Starting...</div>
+            </div>
+            <div id="dl-actions" class="p-2 flex gap-2 hidden">
+                <a id="save-btn" href="#"
+                    class="flex-1 bg-white text-black py-2 rounded-lg text-xs font-bold text-center uppercase hover:bg-slate-200">Save</a>
+                <button onclick="sendCloud()" id="cloud-btn"
+                    class="flex-1 bg-slate-800 text-white py-2 rounded-lg text-xs font-bold uppercase hover:bg-slate-700">Cloud</button>
+                <button onclick="hideTerminal()" class="px-3 py-2 text-slate-500 hover:text-white"><i
+                        class="fa-solid fa-times"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let activeUrl = "";
+        let activeFile = "";
+        let activeVidId = "";
+
+        function setView(v) {
+            document.getElementById('view-main').classList.add('hidden');
+            document.getElementById('view-history').classList.add('hidden');
+            document.getElementById('btn-main').className = "text-slate-400 hover:text-white transition-colors";
+            document.getElementById('btn-history').className = "text-slate-400 hover:text-white transition-colors";
+
+            if (v === 'main') {
+                document.getElementById('view-main').classList.remove('hidden');
+                document.getElementById('btn-main').className = "text-indigo-400 font-bold";
+            } else {
+                document.getElementById('view-history').classList.remove('hidden');
+                document.getElementById('btn-history').className = "text-indigo-400 font-bold";
+                getHistory();
+            }
+        }
+
+        async function go() {
+            const val = document.getElementById('omnibar').value.trim();
+            if (!val) return;
+
+            const isUrl = /^(http(s)?:\/\/)?((w){3}.)?youtu(be|.be)?(\.com)?\/.+/.test(val);
+            const btn = document.getElementById('actionBtn');
+            const oldTxt = btn.innerText;
+            btn.innerText = "WAIT...";
+            btn.disabled = true;
+
+            try {
+                if (isUrl) await showDetails(val);
+                else await doSearch(val);
+            } catch (e) {
+                alert("Something went wrong");
+            } finally {
+                btn.innerText = oldTxt;
+                btn.disabled = false;
+            }
+        }
+
+        async function doSearch(q) {
+            document.getElementById('analysis-panel').classList.add('hidden');
+            document.getElementById('search-results').classList.remove('hidden');
+            document.getElementById('search-results').innerHTML = '<div class="col-span-full text-center text-slate-500 animate-pulse">Searching...</div>';
+
+            const r = await fetch('/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q })
+            });
+            const data = await r.json();
+
+            const grid = document.getElementById('search-results');
+            grid.innerHTML = "";
+
+            data.results.forEach((vid, i) => {
+                const card = document.createElement('div');
+                card.className = "video-card glass-panel rounded-2xl overflow-hidden border border-white/5 transition-all duration-300 opacity-0 fade-in-up";
+                card.style.animationDelay = `${i * 0.05}s`;
+
+                card.innerHTML = `
+                    <div class="relative aspect-video group cursor-pointer" onclick="showDetails('${vid.url}')">
+                        <img src="${vid.thumbnail}" class="w-full h-full object-cover">
+                        <div class="play-overlay absolute inset-0 flex items-center justify-center">
+                            <i class="fa-solid fa-bolt text-3xl text-white"></i>
+                        </div>
+                        <span class="absolute bottom-2 right-2 bg-black/80 text-[10px] px-2 py-1 rounded text-white font-bold">${vid.duration}</span>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="font-bold text-sm line-clamp-2 leading-tight mb-2 h-10">${vid.title}</h3>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 font-mono">${vid.channel}</span>
+                            <button onclick="play('${vid.id}')" class="text-xs bg-white/10 hover:bg-indigo-600 hover:text-white px-3 py-1.5 rounded-lg transition-colors">
+                                <i class="fa-solid fa-play mr-1"></i> Preview
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function showDetails(url) {
+            document.getElementById('search-results').classList.add('hidden');
+            document.getElementById('analysis-panel').classList.remove('hidden');
+
+            const r = await fetch('/info', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+            const data = await r.json();
+
+            activeUrl = url;
+            const u = new URL(url);
+            if (u.hostname.includes('youtu.be')) activeVidId = u.pathname.slice(1);
+            else activeVidId = u.searchParams.get('v');
+
+            document.getElementById('ana-title').innerText = data.title;
+            document.getElementById('ana-author').innerText = data.author;
+            document.getElementById('ana-thumb').src = data.thumbnail;
+
+            const list = document.getElementById('format-list');
+            list.innerHTML = "";
+
+            data.formats.forEach(f => {
+                const btn = document.createElement('button');
+                btn.className = "w-full flex items-center justify-between p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-indigo-500/50 transition-all group";
+                const icon = f.type === 'audio' ? 'fa-music' : 'fa-video';
+
+                btn.onclick = () => doDownload(f.id, f.type === 'audio');
+
+                btn.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-8 h-8 rounded-lg bg-black/30 flex items-center justify-center text-indigo-400">
+                            <i class="fa-solid ${icon}"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="text-sm font-bold text-white">${f.res}</div>
+                            <div class="text-[10px] text-slate-500 uppercase tracking-wider">${f.note} • ${f.ext}</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-download text-slate-600 group-hover:text-white transition-colors"></i>
+                `;
+                list.appendChild(btn);
+            });
+        }
+
+        function play(id) {
+            document.getElementById('yt-iframe').src = `https://www.youtube.com/embed/${id}?autoplay=1&modestbranding=1&rel=0`;
+            document.getElementById('player-modal').classList.remove('hidden');
+        }
+        function openPlayer() {
+            if (activeVidId) play(activeVidId);
+        }
+        function closePlayer() {
+            document.getElementById('yt-iframe').src = "";
+            document.getElementById('player-modal').classList.add('hidden');
+        }
+
+        function doDownload(fid, isAudio) {
+            document.getElementById('terminal-float').classList.remove('hidden');
+            document.getElementById('dl-actions').classList.add('hidden');
+            document.getElementById('dl-log').innerHTML = '<div class="text-indigo-400">> Connecting...</div>';
+            document.getElementById('dl-bar').style.width = '0%';
+
+            socket.emit('start', {
+                url: activeUrl,
+                options: { format_id: fid, is_audio: isAudio }
+            });
+        }
+
+        function hideTerminal() {
+            document.getElementById('terminal-float').classList.add('hidden');
+        }
+
+        socket.on('log_msg', d => {
+            const log = document.getElementById('dl-log');
+            log.innerHTML += `<div class="text-slate-500">> ${d.msg}</div>`;
+            log.scrollTop = log.scrollHeight;
+        });
+
+        socket.on('dl_tick', d => {
+            document.getElementById('dl-bar').style.width = d.percent + '%';
+            document.getElementById('dl-percent').innerText = Math.round(d.percent) + '%';
+            if (d.speed) {
+                const log = document.getElementById('dl-log');
+                log.innerHTML += `<div class="text-slate-600">> Speed: ${d.speed}</div>`;
+                log.scrollTop = log.scrollHeight;
+            }
+        });
+
+        socket.on('done', d => {
+            activeFile = d.filename;
+            document.getElementById('dl-bar').classList.replace('bg-indigo-500', 'bg-emerald-500');
+            const log = document.getElementById('dl-log');
+            log.innerHTML += `<div class="text-emerald-400">> Finished: ${d.filename}</div>`;
+            log.scrollTop = log.scrollHeight;
+
+            document.getElementById('save-btn').href = d.file_url;
+            document.getElementById('dl-actions').classList.remove('hidden');
+        });
+
+        async function getHistory() {
+            const r = await fetch('/history');
+            const data = await r.json();
+            const grid = document.getElementById('history-list');
+            grid.innerHTML = "";
+
+            data.forEach(item => {
+                const row = document.createElement('div');
+                row.className = "glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-white/5 transition-all";
+                row.innerHTML = `
+                    <img src="${item.thumbnail}" class="w-16 h-12 object-cover rounded-lg opacity-80">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-sm truncate">${item.title}</div>
+                        <div class="text-xs text-slate-500 mono">${item.type} • ${new Date(item.timestamp).toLocaleDateString()}</div>
+                    </div>
+                    <a href="/file/${item.file_path}" class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-indigo-600 transition-colors">
+                        <i class="fa-solid fa-arrow-down text-xs"></i>
+                    </a>
+                `;
+                grid.appendChild(row);
+            });
+        }
+
+        async function sendCloud() {
+            const btn = document.getElementById('cloud-btn');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            try {
+                const r = await fetch('/push_cloud', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: activeFile })
+                });
+                const d = await r.json();
+                if (d.error === 'login_needed') window.location.href = '/auth';
+                else if (d.error) alert(d.error);
+                else btn.innerHTML = '<i class="fa-solid fa-check"></i>';
+            } catch (e) {
+                alert("Cloud upload failed");
+                btn.innerHTML = 'Error';
+            }
+        }
+    </script>
+</body>
+
+</html>

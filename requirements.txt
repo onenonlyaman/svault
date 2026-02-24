@@ -1,0 +1,11 @@
+flask
+flask-socketio
+eventlet
+yt-dlp>=2025.01.26
+mutagen
+google-api-python-client
+google-auth-oauthlib
+requests
+gevent
+gevent-websocket
+gunicorn
